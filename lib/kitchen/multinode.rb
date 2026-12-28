@@ -10,6 +10,10 @@ require_relative "multinode/topology"
 require_relative "multinode/requirements"
 require_relative "multinode/capabilities"
 require_relative "multinode/inventory"
+require_relative "multinode/mixins/driver"
+require_relative "multinode/mixins/transport"
+require_relative "multinode/mixins/provisioner"
+require_relative "multinode/mixins/verifier"
 
 module Kitchen
   # Optional multi-node extension for Test Kitchen.
