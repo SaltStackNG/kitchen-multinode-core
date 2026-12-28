@@ -17,6 +17,7 @@ module Kitchen
         "capabilities.v1" => "capabilities.v1.json",
         "inventory.v1" => "inventory.v1.json",
         "endpoint.ssh.v1" => "endpoints/ssh.v1.json",
+        "endpoint.local.v1" => "endpoints/local.v1.json",
       }.freeze
 
       @schemers = {}

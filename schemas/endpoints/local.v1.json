@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kitchen-multinode:schema:endpoint:local:v1",
+  "title": "Local endpoint, version 1",
+  "description": "The node is reached on the Kitchen runner itself (for example by the exec transport).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["endpoint_schema"],
+  "properties": {
+    "endpoint_schema": { "const": 1 }
+  }
+}

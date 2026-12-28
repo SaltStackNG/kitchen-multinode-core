@@ -17,7 +17,10 @@ module Kitchen
       SCHEMA_VERSION = 1
       STATE_KEY = :multinode
       # Endpoint types with a Core-defined schema, keyed by endpoint_schema version.
-      ENDPOINT_SCHEMAS = { "ssh" => { 1 => "endpoint.ssh.v1" } }.freeze
+      ENDPOINT_SCHEMAS = {
+        "ssh" => { 1 => "endpoint.ssh.v1" },
+        "local" => { 1 => "endpoint.local.v1" },
+      }.freeze
       SECRET_HINT = "\nSecrets must be passed as references in *_ref fields (for example key_ref, " \
                     "password_ref), never as values or key material."
 
