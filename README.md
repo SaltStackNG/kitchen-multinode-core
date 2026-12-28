@@ -4,13 +4,13 @@ Optional multi-node extension for [Test Kitchen](https://kitchen.ci): one Kitche
 
 Core defines versioned plugin contracts (Driver, Transport, Provisioner, Verifier), topology normalization, the inventory schema, capability matching and the node connection API. Core is independent of Salt, hypervisors and test frameworks, and does not fork Test Kitchen.
 
-> Status: **pre-release, stage 2 of 6** (prototype on Test Kitchen 4.3.0 done, see [stage 2 report](docs/reports/stage-2.md)). Contracts, schemas and functionality are not implemented yet. Design basis: Architecture v6, ADR v3 and the technical specification.
+> Status: **pre-release, stage 3 of 6**: plugin contract, schemas, topology, capabilities and inventory are implemented ([plugin contract](docs/plugin-contract.md), [stage 3 report](docs/reports/stage-3.md)). Connections, Context, Legacy adapter and Lifecycle API come in stage 4. Design basis: Architecture v6, ADR v3 and the technical specification.
 
 ## Repository layout
 
 | Gem | Directory | Purpose |
 |---|---|---|
-| `kitchen-multinode-core` | `/` | Production Core. Depends on `test-kitchen` only. |
+| `kitchen-multinode-core` | `/` | Production Core. Depends on `test-kitchen` and `json_schemer` only. |
 | `kitchen-multinode-contract-testing` | `contract-testing/` | Contract testing SDK for plugin authors (RSpec). Development and CI only. |
 
 ## Requirements

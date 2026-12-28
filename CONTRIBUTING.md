@@ -11,7 +11,7 @@ bundle exec rake
 ## Rules
 
 - Everything committed to the repository (code, comments, documentation, commit messages) is written in English.
-- Core must not depend on the SDK, RSpec, Salt, hypervisors or production plugins. `rake isolation` enforces this.
+- Core must not depend on the SDK, RSpec, Salt, hypervisors or production plugins. `rake isolation` enforces this. Runtime dependencies are limited to `test-kitchen` and `json_schemer`.
 - Do not fork or monkey-patch Test Kitchen without a reproducible blocker and an ADR change.
 - Reuse the standard Kitchen lifecycle, state, locking, configuration, plugin loading, hooks and errors. Do not introduce a custom FSM, state store or scheduler.
 - Errors inherit from `Kitchen::UserError` (configuration errors) or `Kitchen::ClientError` (plugin contract violations).
