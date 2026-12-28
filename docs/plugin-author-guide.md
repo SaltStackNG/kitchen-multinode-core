@@ -197,3 +197,4 @@ See [contract-testing/README.md](../contract-testing/README.md) for every rule.
 | Validation in `finalize_config!` breaks every command, including `kitchen list` | Validate infrastructure-dependent things in `create` via `multinode_preflight!` |
 | `ActionFailed` details go to `.kitchen/logs/<instance>.log`, not to the console | Raise `Kitchen::UserError` subclasses for configuration problems so users see them |
 | `ManagedVMLifecycle` (Test Kitchen 4.3) is single-VM and owns the `managed_vm` state key | Do not combine it with a multi-node driver |
+| On Ruby 3.1, `kitchen <action> -c N` can fail in `YAML.dump` with "wrong number of arguments (given 1, expected 0)": Psych requires `stringio` lazily and parallel action threads race on it | Core loads `stringio` at require time; plugins that do not load Core should do the same |

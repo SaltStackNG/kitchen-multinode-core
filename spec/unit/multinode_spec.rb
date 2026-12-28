@@ -10,6 +10,12 @@ RSpec.describe Kitchen::Multinode do
       .to be >= Gem::Version.new(Kitchen::Multinode::MINIMUM_KITCHEN_VERSION)
   end
 
+  it "loads StringIO eagerly so parallel state writes cannot race on Ruby 3.1" do
+    lib = File.expand_path("../../lib", __dir__)
+    script = 'require "kitchen/multinode"; exit(StringIO.method_defined?(:string) ? 0 : 1)'
+    expect(system(RbConfig.ruby, "-I#{lib}", "-e", script)).to be(true)
+  end
+
   describe Kitchen::Multinode::API do
     it "supports contract version 1" do
       expect(described_class.supported?(1)).to be(true)

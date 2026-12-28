@@ -1,6 +1,12 @@
 # frozen_string_literal: true
 
 require "kitchen"
+# Load StringIO before Kitchen starts action threads (kitchen <action> -c N). Psych
+# requires it lazily on first YAML.dump; on Ruby 3.1 two threads writing state at the
+# same time can see the StringIO constant before its methods exist and fail with
+# "wrong number of arguments (given 1, expected 0)". Kitchen loads plugins, and thus
+# Core, sequentially while reading kitchen.yml.
+require "stringio"
 
 require_relative "multinode/version"
 require_relative "multinode/errors"
