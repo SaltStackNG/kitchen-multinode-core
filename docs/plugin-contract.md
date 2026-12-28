@@ -182,7 +182,17 @@ Security note: `Kitchen::Transport::Ssh::Connection#inspect` (Test Kitchen 4.3.0
 
 - A Legacy driver provides one node, `default`, reached through the instance transport with standard Kitchen state. No inventory, no lifecycle operations.
 - Core attributes no unconfirmed capabilities: a Legacy driver confirms only `topology.single_node`. Standard transports have verified capabilities for Test Kitchen `>= 4.3.0, < 5`: `ssh` accepts `ssh` v1 with execute, upload, download; `exec` accepts `local` v1 with execute and upload. Other transports are unknown. For Legacy drivers, `execute` and `upload` are guaranteed by the Kitchen transport contract.
-- A Native provisioner or verifier combined with a Legacy driver is checked in `finalize_config!`, while Kitchen loads the configuration (the point at which Kitchen itself rejects static configuration errors): a multi-node topology or a requirement the Legacy driver or transport cannot confirm is a `ConfigurationError` before any resource exists. Because Kitchen loads all instances, such an error stops every command for the project until the configuration is fixed.
+- A Native provisioner or verifier combined with a Legacy driver is checked in `finalize_config!`, while Kitchen loads the configuration (the point at which Kitchen itself rejects static configuration errors): a multi-node topology or a requirement the Legacy driver or transport cannot confirm is a `ConfigurationError` before any resource exists. Because Kitchen loads all instances, such an error stops every command for the project until the configuration is fixed. The message names the plugin, driver, instance and configuration key, explains Legacy mode, suggests a fix per problem and states that every command fails until it is fixed:
+
+  ```
+  Kitchen::Provisioner::Example cannot run with driver Kitchen::Driver::Dummy in <single-debian-13>:
+    - driver.topology declares 2 nodes, but this driver creates one node
+  The driver does not implement the kitchen-multinode-core contract (Legacy mode), so it provides
+  a single node and confirms no multi-node capabilities.
+  To fix:
+    - use a driver that supports kitchen-multinode-core, or remove driver.topology (or reduce it to one node) for this suite
+  This check runs while Kitchen loads kitchen.yml, so every kitchen command fails until it is fixed.
+  ```
 
 ## Lifecycle API
 

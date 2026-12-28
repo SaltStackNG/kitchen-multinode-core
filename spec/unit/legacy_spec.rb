@@ -45,10 +45,16 @@ RSpec.describe Kitchen::Multinode::Legacy, ".check!" do
 
   it "rejects capabilities a Legacy driver does not confirm and unconfirmed transport operations" do
     plugin = plugin_requiring(lifecycle: { reboot: true }, operations: %w[download])
+    allow(plugin).to receive(:multinode_plugin_type).and_return("provisioner")
     expect { described_class.check!(instance, plugin) }.to raise_error(Kitchen::Multinode::ConfigurationError) { |e|
-      expect(e.message).to include("cannot run with Legacy driver Kitchen::Driver::Dummy in <single-fake>")
-      expect(e.message).to include("lifecycle.reboot required by provisioner fake: not confirmed by a Legacy driver")
+      expect(e.message).to include("cannot run with driver Kitchen::Driver::Dummy in <single-fake>:")
+      expect(e.message).to include("lifecycle.reboot required by provisioner fake: not confirmed by this driver")
       expect(e.message).to include("operation download required by provisioner fake: not confirmed for transport Kitchen::Transport::Exec")
+      expect(e.message).to include("does not implement the kitchen-multinode-core contract (Legacy mode)")
+      expect(e.message).to include("confirms the required capabilities, or a provisioner that does not require them")
+      expect(e.message).to include("use a transport that supports download, or a provisioner that does not require it")
+      expect(e.message).to include("every kitchen command fails until it is fixed")
+      expect(e.message).not_to include("driver.topology")
     }
   end
 end

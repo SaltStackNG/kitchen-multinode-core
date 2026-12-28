@@ -65,10 +65,10 @@ module Kitchen
         problems = topology_problems(driver, instance) + requirement_problems(plugin, instance)
         return if problems.empty?
 
-        raise ConfigurationError, "#{API.plugin_label(plugin)} cannot run with Legacy driver " \
-                                  "#{API.plugin_label(driver)} in #{instance.to_str}:\n  - #{problems.join("\n  - ")}"
+        raise ConfigurationError, incompatibility_message(instance, plugin, problems)
       end
 
+      # Problem = [kind, text]; kind selects the fix suggestion.
       def topology_problems(driver, instance)
         raw = driver[:topology]
         return [] if raw.nil? || raw.empty?
@@ -76,7 +76,7 @@ module Kitchen
         topology = Topology.normalize(raw, platform: instance.platform.name)
         return [] unless topology.multi_node?
 
-        ["a Legacy driver creates one node, but the topology declares #{topology.size}"]
+        [[:topology, "driver.topology declares #{topology.size} nodes, but this driver creates one node"]]
       end
       private_class_method :topology_problems
 
@@ -85,7 +85,7 @@ module Kitchen
         problems = requirements.infrastructure.filter_map do |item|
           next if item.member.nil? && DRIVER_CAPABILITIES.dig(item.section, item.key) == true
 
-          "#{item} required by #{item.sources.join(", ")}: not confirmed by a Legacy driver"
+          [:capability, "#{item} required by #{item.sources.join(", ")}: not confirmed by this driver"]
         end
         transport = instance.transport
         caps = transport_capabilities(transport.class)
@@ -93,12 +93,42 @@ module Kitchen
         requirements.operations.each do |item|
           next if operations.include?(item.member)
 
-          problems << "operation #{item.member} required by #{item.sources.join(", ")}: " \
-                      "not confirmed for transport #{API.plugin_label(transport)}"
+          problems << [:operation, "operation #{item.member} required by #{item.sources.join(", ")}: " \
+                                   "not confirmed for transport #{API.plugin_label(transport)}"]
         end
         problems
       end
       private_class_method :requirement_problems
+
+      def incompatibility_message(instance, plugin, problems)
+        driver = API.plugin_label(instance.driver)
+        role = plugin.respond_to?(:multinode_plugin_type) ? plugin.multinode_plugin_type : "plugin"
+        kinds = problems.map(&:first).uniq
+        fixes = []
+        if kinds.include?(:topology)
+          fixes << "use a driver that supports kitchen-multinode-core, or remove driver.topology " \
+                   "(or reduce it to one node) for this suite"
+        end
+        if kinds.include?(:capability)
+          fixes << "use a driver that supports kitchen-multinode-core and confirms the required capabilities, " \
+                   "or a #{role} that does not require them"
+        end
+        if kinds.include?(:operation)
+          missing = problems.select { |kind, _| kind == :operation }.map { |_, text| text[/\Aoperation (\S+)/, 1] }.uniq
+          fixes << "use a transport that supports #{missing.join(", ")}, or a #{role} that does not require it"
+        end
+
+        <<~MESSAGE.chomp
+          #{API.plugin_label(plugin)} cannot run with driver #{driver} in #{instance.to_str}:
+            - #{problems.map(&:last).join("\n  - ")}
+          The driver does not implement the kitchen-multinode-core contract (Legacy mode), so it provides
+          a single node and confirms no multi-node capabilities.
+          To fix:
+            - #{fixes.join("\n  - ")}
+          This check runs while Kitchen loads kitchen.yml, so every kitchen command fails until it is fixed.
+        MESSAGE
+      end
+      private_class_method :incompatibility_message
     end
   end
 end

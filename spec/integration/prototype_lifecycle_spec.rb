@@ -215,11 +215,16 @@ RSpec.describe "Multi-node prototype on Test Kitchen", :integration do
       }
     end
 
-    it "is rejected while Kitchen loads the configuration" do
-      result = project.kitchen("create", "single-fake")
-      expect(result.success?).to be(false)
-      expect(result.output).to include("cannot run with Legacy driver Kitchen::Driver::Dummy")
-      expect(result.output).to include("a Legacy driver creates one node, but the topology declares 2")
+    it "is rejected while Kitchen loads the configuration, explaining cause and fix" do
+      %w[list create].each do |command|
+        result = project.kitchen(command, *("single-fake" if command == "create"))
+        expect(result.success?).to be(false)
+        expect(result.output).to include("cannot run with driver Kitchen::Driver::Dummy in <single-fake>:")
+        expect(result.output).to include("driver.topology declares 2 nodes, but this driver creates one node")
+        expect(result.output).to include("(Legacy mode)")
+        expect(result.output).to include("or remove driver.topology (or reduce it to one node) for this suite")
+        expect(result.output).to include("every kitchen command fails until it is fixed")
+      end
       expect(project.state("single-fake")).to be_nil
     end
   end
