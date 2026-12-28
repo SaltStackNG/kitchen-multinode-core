@@ -27,7 +27,7 @@ jobs:
     env:
       KITCHEN_VERSION: ${{ matrix.kitchen }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Installs gems into vendor/bundle; the independent-project SDK spec reuses them offline.
       - uses: ruby/setup-ruby@v1
@@ -66,7 +66,7 @@ jobs:
             puts "Core #{Kitchen::Multinode::VERSION} and SDK #{Kitchen::Multinode::ContractTesting::VERSION} on Kitchen #{Kitchen::VERSION}"
           '
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.ruby == '3.2'
         with:
           name: gems-kitchen-${{ matrix.kitchen }}
