@@ -1,6 +1,6 @@
 # Plugin Contract, API version 1
 
-Status: **draft for v1**. Contract version, mixins, schemas, topology, capabilities and inventory are implemented (stage 3). Connections, Context, Legacy adapter and Lifecycle API follow in stage 4; signatures marked *stage 4* may still change.
+Status: **draft for v1**. Implemented: contract version, mixins, schemas, topology, capabilities, inventory (stage 3); Context, connections, endpoint adapters, Legacy mode and Lifecycle API (stage 4). Signatures may still change before 1.0.
 
 ## Native and Legacy
 
@@ -24,9 +24,9 @@ end
 | Mixin | Plugin hooks (override as needed) | Provided by Core |
 |---|---|---|
 | `Mixins::Driver` | `validate_topology(topology) -> [String]`, `probe_capabilities(paths) -> {path => status}` | `default_config :topology`, `default_config :requires`, `multinode_topology`, `multinode_preflight!`, `multinode_inventory(state)` |
-| `Mixins::Transport` | `validate_endpoint(type, endpoint) -> [String]`; `connection_for` *stage 4* | — |
-| `Mixins::Provisioner` | `multinode_requirements -> Requirements` (default: `requires` from capabilities.yml) | — |
-| `Mixins::Verifier` | same as Provisioner | — |
+| `Mixins::Transport` | `validate_endpoint(type, endpoint) -> [String]`, `connection_for(node, type, endpoint, state) -> Connection` | default `connection_for` through Core endpoint adapters |
+| `Mixins::Provisioner` | `multinode_requirements -> Requirements` (default: `requires` from capabilities.yml) | `multinode_context(state)`, `with_multinode_connections(state) { \|nodes\| }`, Legacy check in `finalize_config!` |
+| `Mixins::Verifier` | same as Provisioner | same as Provisioner |
 
 All mixins provide `multinode_api_version` and `multinode_capabilities` (loaded and validated once per plugin object).
 
@@ -135,6 +135,78 @@ nodes:
 - Endpoint types with a Core schema are validated against it: `ssh` v1 (`schemas/endpoints/ssh.v1.json`).
 - Resource IDs for cleanup are driver-private and live in a driver-specific state key. Do not use the `multinode` or `managed_vm` keys for them.
 - `missing_nodes(topology)` / `complete?(topology)` support partial create; `validate_against!(topology)` checks declared nodes, kind and platform.
+
+## Context and connections
+
+Provisioners and verifiers reach nodes through `Kitchen::Multinode::Context`, a thin facade over the instance and the state hash of the running action. It has no lifecycle or store of its own.
+
+```ruby
+def call(state)
+  context = multinode_context(state)
+  context.with_connections do |nodes|          # all connections closed afterwards, also on error
+    nodes.each { |name, conn| conn.execute("hostname") }
+    nodes.fetch("node-a").upload("files", "/tmp/kitchen")
+  end
+end
+```
+
+| Method | Result |
+|---|---|
+| `mode` | `:native` or `:legacy` (from the driver) |
+| `topology`, `inventory`, `node_names` | normalized topology; inventory from state (nil in Legacy); logical node names |
+| `connections` / `connection(node)` | `Connections` (`fetch`, `[]`, `each`, `reset(node = nil)`, `close`); a node connection |
+| `with_connections { \|nodes\| }` | yields `Connections`, closes everything afterwards |
+| `lifecycle` | `LifecycleAPI` |
+| `refresh!` | re-read the inventory after the driver changed it |
+
+Connection objects are standard Kitchen transport connections: `execute`, `upload`, `download`, `close`.
+
+- Every node gets its **own transport object** (built from the instance transport configuration, or from the node's `transport` override in the topology) and its own connection, opened lazily and cached per node.
+- Only nodes in the inventory of the current instance are reachable.
+- The endpoint is the first type, in the transport's `accepts` order, that the node offers with an accepted `endpoint_schema`. No match is an `EndpointError`; there is no fallback to another transport.
+- Native transports get `validate_endpoint` and then `connection_for`. Standard transports get `connection(state)` with the endpoint mapped by an adapter.
+- Closing continues past individual failures and logs them with Kitchen's password masking.
+
+### Endpoint adapters and secret references
+
+| Endpoint | Transport state | Notes |
+|---|---|---|
+| `ssh` v1 | `hostname`, `port`, `username`, `ssh_key` (from `key_ref`), `password` (from `password_ref`) | Kitchen ignores `ssh_key` when a password is set |
+| `local` v1 | none | node is the Kitchen runner (exec transport) |
+
+References: `env:NAME`, `file:/path` or `/path`. `key_ref` must be a file. Resolved values are merged into a copy of the state for the transport call only; they are never written to the state file.
+
+Security note: `Kitchen::Transport::Ssh::Connection#inspect` (Test Kitchen 4.3.0) includes the password. Core never inspects or logs connection objects; plugins must not either. Prefer `key_ref` over `password_ref`.
+
+## Legacy mode
+
+- A Legacy driver provides one node, `default`, reached through the instance transport with standard Kitchen state. No inventory, no lifecycle operations.
+- Core attributes no unconfirmed capabilities: a Legacy driver confirms only `topology.single_node`. Standard transports have verified capabilities for Test Kitchen `>= 4.3.0, < 5`: `ssh` accepts `ssh` v1 with execute, upload, download; `exec` accepts `local` v1 with execute and upload. Other transports are unknown. For Legacy drivers, `execute` and `upload` are guaranteed by the Kitchen transport contract.
+- A Native provisioner or verifier combined with a Legacy driver is checked in `finalize_config!`, while Kitchen loads the configuration (the point at which Kitchen itself rejects static configuration errors): a multi-node topology or a requirement the Legacy driver or transport cannot confirm is a `ConfigurationError` before any resource exists. Because Kitchen loads all instances, such an error stops every command for the project until the configuration is fixed.
+
+## Lifecycle API
+
+```ruby
+lifecycle = multinode_context(state).lifecycle
+lifecycle.supported?(:snapshot)            # true only when confirmed
+lifecycle.reboot("node-a", "node-b")
+lifecycle.snapshot("node-b", name: "base")
+lifecycle.restore("node-b", name: "base")
+```
+
+| Operation | Capability | Driver method |
+|---|---|---|
+| `reboot(*nodes)` | `lifecycle.reboot` | `reboot_node(node, state)` |
+| `stop(*nodes)` | `lifecycle.stop` | `stop_node(node, state)` |
+| `start(*nodes)` | `lifecycle.start` | `start_node(node, state)` |
+| `snapshot(*nodes, name:)` | `lifecycle.snapshot` | `snapshot_node(node, name, state)` |
+| `restore(*nodes, name:)` | `lifecycle.restore` | `restore_node(node, name, state)` |
+
+- Runs only when the capability is `true`, or `probe` and confirmed by the driver probe (once per context). Otherwise `CapabilityError`; Legacy drivers support none.
+- Only nodes of the current instance; snapshot names are DNS labels.
+- Before each node operation its connection is closed; afterwards the inventory is re-read from state, so a driver that changes an endpoint (for example a new address after restore) updates the inventory in `state` and the next connection follows it.
+- A declared but unimplemented operation is a `ContractViolation`.
+- The Kitchen lifecycle (`create`, `converge`, `verify`, `destroy`) is unchanged; these operations run inside a Kitchen action and Kitchen persists the state afterwards.
 
 ## Errors
 
