@@ -1,0 +1,15 @@
+schema_version: 1
+plugin_type: driver
+compute:
+  kinds: [vm, container]
+  default_kind: vm
+topology:
+  single_node: true
+  multi_node: true
+lifecycle:
+  reboot: true
+  stop: probe
+  snapshot: true
+access:
+  vm:
+    ssh: [1]

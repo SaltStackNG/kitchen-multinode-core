@@ -1,0 +1,6 @@
+schema_version: 1
+plugin_type: transport
+accepts:
+  telnet: [1]
+  ssh: [3]
+operations: [execute]
