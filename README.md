@@ -4,7 +4,7 @@ Optional multi-node extension for [Test Kitchen](https://kitchen.ci): one Kitche
 
 Core defines versioned plugin contracts (Driver, Transport, Provisioner, Verifier), topology normalization, the inventory schema, capability matching and the node connection API. Core is independent of Salt, hypervisors and test frameworks, and does not fork Test Kitchen.
 
-> Status: **pre-release, stage 5 of 6**: plugin contract, schemas, topology, capabilities, inventory, Context, connections, Legacy mode, Lifecycle API and the contract testing SDK are implemented ([plugin contract](docs/plugin-contract.md), [contract testing](contract-testing/README.md), [stage 5 report](docs/reports/stage-5.md)). Example and plugin author guide come in stage 6. Design basis: Architecture v6, ADR v3 and the technical specification.
+> Status: **pre-release 0.1.0.pre, MVP complete** (stages 1-6): see the [final report](docs/reports/final.md). Not yet published; CI has not run on GitHub yet. Design basis: Architecture v6, ADR v3 and the technical specification.
 
 ## Repository layout
 
@@ -50,7 +50,33 @@ Out of scope (v2): pytest integration, external CLI, JSON-RPC. Separate reposito
 
 ## Integration example
 
-Will be added in stage 6 (`examples/`).
+```yaml
+driver:
+  name: example            # a Native driver
+  topology:
+    controller: control
+    defaults: { kind: vm, cpus: 2, memory: 2Gi }
+    nodes:
+      control: {}
+      node-a: {}
+      node-b: { platform: ubuntu-24.04 }
+  requires:
+    lifecycle: { snapshot: true }
+transport:
+  name: ssh                # standard Kitchen transport, one connection per node
+provisioner:
+  name: example            # reaches nodes by name through Kitchen::Multinode::Context
+```
+
+- [examples/two-node-fake](examples/two-node-fake/kitchen.yml): runnable without infrastructure (`kitchen test`).
+- [examples/kubevirt-salt](examples/kubevirt-salt/kitchen.yml): target configuration for the future KubeVirt driver and Salt provisioner.
+
+## Documentation
+
+- [Plugin contract](docs/plugin-contract.md): API version, mixins, schemas, Context, connections, Legacy mode, Lifecycle API, errors.
+- [Plugin author guide](docs/plugin-author-guide.md): step-by-step and pitfalls.
+- [Contract testing SDK](contract-testing/README.md).
+- [Reports](docs/reports/): per stage and final.
 
 ## License
 

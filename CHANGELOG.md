@@ -22,3 +22,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Legacy mode: single `default` node, verified capabilities of the standard `ssh` and `exec` transports, rejection of incompatible combinations at configuration load.
 - `LifecycleAPI`: reboot, stop, start, snapshot and restore delegated to the driver when confirmed, with inventory and connection refresh.
 - Contract testing SDK: static contract checks per plugin type, RSpec shared examples (`a kitchen-multinode plugin`, `a kitchen-multinode driver lifecycle`) and an in-process `KitchenProject` helper.
+- Examples (`examples/two-node-fake`, `examples/kubevirt-salt`) and a plugin author guide.
