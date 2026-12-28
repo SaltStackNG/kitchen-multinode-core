@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+# Independent plugin project: consumes both gems as dependencies, not via load paths.
+source "https://rubygems.org"
+
+gem "kitchen-multinode-core", path: "@CORE@"
+gem "kitchen-multinode-contract-testing", path: "@SDK@"
+gem "test-kitchen", "4.3.0"
+gem "rspec", "~> 3.13"
