@@ -1,0 +1,15 @@
+# frozen_string_literal: true
+
+require "kitchen"
+
+require_relative "multinode/version"
+require_relative "multinode/api"
+require_relative "multinode/errors"
+
+module Kitchen
+  # Optional multi-node extension for Test Kitchen.
+  # One Kitchen instance is one isolated stand of one or more nodes.
+  module Multinode
+    MINIMUM_KITCHEN_VERSION = "4.3.0"
+  end
+end

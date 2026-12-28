@@ -1,0 +1,10 @@
+/.bundle/
+/vendor/
+/pkg/
+/contract-testing/pkg/
+/tmp/
+/coverage/
+.kitchen/
+.rspec_status
+/Gemfile.lock
+/.claude/settings.local.json
