@@ -3,6 +3,7 @@
 require "kitchen/util"
 require_relative "plugin"
 require_relative "../inventory"
+require_relative "../legacy"
 require_relative "../requirements"
 require_relative "../topology"
 
@@ -10,6 +11,10 @@ module Kitchen
   module Multinode
     module Mixins
       # Native Driver contract.
+      #
+      # Lifecycle operations are optional; implement the ones declared in capabilities.yml:
+      # reboot_node(node, state), stop_node(node, state), start_node(node, state),
+      # snapshot_node(node, name, state), restore_node(node, name, state).
       #
       # Call #multinode_preflight! at the start of #create, before any resource exists:
       # it checks the contract version, normalizes and validates the topology and matches
@@ -89,9 +94,7 @@ module Kitchen
         end
 
         def transport_capabilities(klass)
-          return nil unless klass.respond_to?(:multinode_api_version) && klass.multinode_api_version
-
-          Capabilities.load(klass.multinode_capabilities_path, plugin_type: "transport", plugin: klass.name)
+          Legacy.transport_capabilities(klass)
         end
 
         # Resolves a per-node transport class the same way Kitchen loads plugins.
