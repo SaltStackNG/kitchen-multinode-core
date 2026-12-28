@@ -4,7 +4,7 @@ Optional multi-node extension for [Test Kitchen](https://kitchen.ci): one Kitche
 
 Core defines versioned plugin contracts (Driver, Transport, Provisioner, Verifier), topology normalization, the inventory schema, capability matching and the node connection API. Core is independent of Salt, hypervisors and test frameworks, and does not fork Test Kitchen.
 
-> Status: **pre-release, stage 1 of 6** (skeleton). Contracts, schemas and functionality are not implemented yet. Design basis: Architecture v6, ADR v3 and the technical specification.
+> Status: **pre-release, stage 2 of 6** (prototype on Test Kitchen 4.3.0 done, see [stage 2 report](docs/reports/stage-2.md)). Contracts, schemas and functionality are not implemented yet. Design basis: Architecture v6, ADR v3 and the technical specification.
 
 ## Repository layout
 
