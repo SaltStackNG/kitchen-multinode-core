@@ -127,10 +127,10 @@ RSpec.describe "Multi-node prototype on Test Kitchen", :integration do
     end
 
     context "with a statically unavailable required capability" do
-      let(:config) { native_config(driver: { requires: { lifecycle: { reboot: true } } }) }
+      let(:config) { native_config(driver: { requires: { lifecycle: { stop: true } } }) }
 
       include_examples "rejected before create",
-        "lifecycle.reboot required by driver.requires: unavailable (static capabilities)"
+        "lifecycle.stop required by driver.requires: unavailable (static capabilities)"
     end
 
     context "with a required capability the runtime probe cannot confirm" do
@@ -141,9 +141,16 @@ RSpec.describe "Multi-node prototype on Test Kitchen", :integration do
     end
 
     context "with a node transport that publishes no capabilities" do
+      let(:config) { native_config(topology: { nodes: { "node-a" => {}, "node-b" => { transport: { name: "dummy" } } } }) }
+
+      include_examples "rejected before create", "node node-b: transport dummy publishes no capabilities"
+    end
+
+    context "with a node transport that accepts none of the driver endpoints" do
       let(:config) { native_config(topology: { nodes: { "node-a" => {}, "node-b" => { transport: { name: "exec" } } } }) }
 
-      include_examples "rejected before create", "node node-b: transport exec publishes no capabilities"
+      include_examples "rejected before create",
+        "node node-b (kind fake): transport exec accepts local v1; driver offers local_dir v1"
     end
   end
 
@@ -155,6 +162,65 @@ RSpec.describe "Multi-node prototype on Test Kitchen", :integration do
     it "creates the stand" do
       expect_success project.kitchen("create", instance)
       expect_success project.kitchen("destroy", instance)
+    end
+  end
+
+  context "with lifecycle operations from the provisioner" do
+    let(:config) do
+      native_config(driver: { snapshot_probe: "available" }).tap do |c|
+        c[:provisioner] = { name: "mn_fake", exercise_lifecycle: true }
+      end
+    end
+
+    it "delegates to the driver and follows the refreshed inventory" do
+      expect_success project.kitchen("converge", instance)
+
+      inventory = Kitchen::Multinode::Inventory.from_h(project.state(instance)["multinode"])
+      restored = inventory.node("node-b").endpoint("local_dir")["path"]
+      expect(restored).to eq(project.stand_dir(instance, "node-b-restored-base"))
+      expect(File.exist?(File.join(restored, "restored"))).to be(true)
+      expect(File.exist?(File.join(project.stand_dir(instance, "node-a"), "rebooted"))).to be(true)
+
+      expect_success project.kitchen("verify", instance)
+      expect_success project.kitchen("destroy", instance)
+      expect(Dir.exist?(restored)).to be(false)
+    end
+  end
+
+  context "with a lifecycle operation the driver cannot confirm" do
+    let(:config) do
+      native_config.tap { |c| c[:provisioner] = { name: "mn_fake", exercise_lifecycle: true } }
+    end
+
+    it "fails converge without touching the nodes" do
+      expect_success project.kitchen("create", instance)
+      result = project.kitchen("converge", instance)
+      expect(result.success?).to be(false)
+      expect(project.instance_log(instance)).to include("lifecycle operation snapshot is not supported")
+      expect(File.exist?(File.join(project.stand_dir(instance, "node-a"), "rebooted"))).to be(true)
+      expect(Dir.exist?(project.stand_dir(instance, "snapshots"))).to be(false)
+      expect_success project.kitchen("destroy", instance)
+    end
+  end
+
+  context "with a Legacy driver and a multi-node topology" do
+    let(:config) do
+      {
+        driver: { name: "dummy", topology: { nodes: { "a" => {}, "b" => {} } } },
+        transport: { name: "exec" },
+        provisioner: { name: "mn_fake" },
+        verifier: { name: "mn_fake" },
+        platforms: [{ name: "fake" }],
+        suites: [{ name: "single" }],
+      }
+    end
+
+    it "is rejected while Kitchen loads the configuration" do
+      result = project.kitchen("create", "single-fake")
+      expect(result.success?).to be(false)
+      expect(result.output).to include("cannot run with Legacy driver Kitchen::Driver::Dummy")
+      expect(result.output).to include("a Legacy driver creates one node, but the topology declares 2")
+      expect(project.state("single-fake")).to be_nil
     end
   end
 

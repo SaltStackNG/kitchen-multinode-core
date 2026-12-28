@@ -7,8 +7,8 @@ require "kitchen/multinode"
 
 module Kitchen
   module Transport
-    # Fake transport: a node is a local directory (state[:mn_root]). Every connection
-    # open and close is appended to <kitchen_root>/.kitchen/mn_local.log for assertions.
+    # Fake Native transport: a node is a local directory published as a local_dir endpoint.
+    # Every connection open and close is appended to <kitchen_root>/.kitchen/mn_local.log.
     class MnLocal < Kitchen::Transport::Base
       include Kitchen::Multinode::Mixins::Transport
 
@@ -16,10 +16,21 @@ module Kitchen
       multinode_api_version 1
       multinode_capabilities_path File.expand_path("mn_local_capabilities.yml", __dir__)
 
-      def connection(state, &block)
-        root = state.fetch(:mn_root) { raise ClientError, "mn_local requires state[:mn_root]" }
+      def validate_endpoint(type, endpoint)
+        return [] unless type == "local_dir"
+
+        path = endpoint["path"]
+        path.is_a?(String) && path.start_with?("/") ? [] : ["path must be an absolute directory path"]
+      end
+
+      # Custom endpoint type, so Core's default adapters do not apply.
+      def connection_for(_node, _type, endpoint, _state, &block)
         log = File.join(config[:kitchen_root], ".kitchen", "mn_local.log")
-        Connection.new(root:, log:, logger:, &block)
+        Connection.new(root: endpoint.fetch("path"), log:, logger:, &block)
+      end
+
+      def connection(_state)
+        raise ClientError, "mn_local connects only through kitchen-multinode-core (connection_for)"
       end
 
       class Connection < Kitchen::Transport::Base::Connection

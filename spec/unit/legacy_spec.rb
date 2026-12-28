@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "kitchen/transport/ssh"
+require_relative "../support/kitchen_instance"
 require "kitchen/transport/exec"
 require "kitchen/transport/dummy"
 
@@ -19,5 +20,35 @@ RSpec.describe Kitchen::Multinode::Legacy do
   it "attributes nothing outside the verified Kitchen versions" do
     stub_const("Kitchen::VERSION", "5.0.0")
     expect(described_class.transport_capabilities(Kitchen::Transport::Ssh)).to be_nil
+  end
+end
+
+RSpec.describe Kitchen::Multinode::Legacy, ".check!" do
+  include KitchenInstanceHelper
+
+  before { require "kitchen/provisioner/mn_fake" }
+
+  let(:instance) do
+    kitchen_instance(driver: { name: "dummy" }, transport: { name: "exec" }, provisioner: { name: "mn_fake" },
+                     verifier: { name: "mn_fake" }, platforms: [{ name: "fake" }], suites: [{ name: "single" }])
+  end
+
+  def plugin_requiring(requires)
+    requirements = Kitchen::Multinode::Requirements.parse(requires, source: "provisioner fake")
+    instance_double(Kitchen::Provisioner::MnFake, multinode_requirements: requirements, class: Kitchen::Provisioner::Base)
+  end
+
+  it "accepts what a Legacy driver and the Kitchen transport contract guarantee" do
+    expect(described_class.check!(instance, plugin_requiring(topology: { single_node: true },
+                                                             operations: %w[execute upload]))).to be_nil
+  end
+
+  it "rejects capabilities a Legacy driver does not confirm and unconfirmed transport operations" do
+    plugin = plugin_requiring(lifecycle: { reboot: true }, operations: %w[download])
+    expect { described_class.check!(instance, plugin) }.to raise_error(Kitchen::Multinode::ConfigurationError) { |e|
+      expect(e.message).to include("cannot run with Legacy driver Kitchen::Driver::Dummy in <single-fake>")
+      expect(e.message).to include("lifecycle.reboot required by provisioner fake: not confirmed by a Legacy driver")
+      expect(e.message).to include("operation download required by provisioner fake: not confirmed for transport Kitchen::Transport::Exec")
+    }
   end
 end

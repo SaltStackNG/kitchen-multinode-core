@@ -9,8 +9,11 @@ topology:
   multi_node: true
   mixed_platforms: false
 lifecycle:
-  reboot: false
+  reboot: true
+  stop: false
+  start: false
   snapshot: probe
+  restore: probe
 access:
   fake:
     local_dir: [1]
