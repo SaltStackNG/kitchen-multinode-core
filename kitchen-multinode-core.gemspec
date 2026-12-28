@@ -16,5 +16,6 @@ Gem::Specification.new do |spec|
   spec.files = Dir["lib/**/*.rb", "schemas/**/*", "LICENSE", "README.md", "CHANGELOG.md"]
   spec.require_paths = ["lib"]
 
+  spec.add_dependency "json_schemer", "~> 2.4"
   spec.add_dependency "test-kitchen", ">= 4.3.0", "< 5"
 end

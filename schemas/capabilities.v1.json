@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kitchen-multinode:schema:capabilities:v1",
+  "title": "Kitchen multinode plugin capabilities, version 1",
+  "description": "Static capabilities.yml shipped with every Native plugin. A flag is true (supported), false (not supported) or \"probe\" (implemented; availability depends on the infrastructure and is confirmed by a runtime probe).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "plugin_type"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "plugin_type": { "enum": ["driver", "transport", "provisioner", "verifier"] },
+    "compute": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kinds", "default_kind"],
+      "properties": {
+        "kinds": { "$ref": "#/$defs/identifiers", "minItems": 1 },
+        "default_kind": { "$ref": "#/$defs/identifier" },
+        "mixed": { "$ref": "#/$defs/flag" }
+      }
+    },
+    "topology": { "$ref": "#/$defs/flags" },
+    "network": { "$ref": "#/$defs/flags" },
+    "lifecycle": { "$ref": "#/$defs/flags" },
+    "storage": { "$ref": "#/$defs/flags" },
+    "access": {
+      "description": "Endpoint types and endpoint schema versions the driver publishes, per resource kind.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/identifier" },
+      "additionalProperties": { "$ref": "#/$defs/endpoint_versions" }
+    },
+    "accepts": {
+      "description": "Endpoint types and schema versions the transport accepts.",
+      "$ref": "#/$defs/endpoint_versions"
+    },
+    "operations": { "$ref": "#/$defs/identifiers" },
+    "requires": { "$ref": "urn:kitchen-multinode:schema:requirements:v1" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "plugin_type": { "const": "driver" } } },
+      "then": {
+        "required": ["compute", "access"],
+        "properties": { "accepts": false, "operations": false, "requires": false }
+      }
+    },
+    {
+      "if": { "properties": { "plugin_type": { "const": "transport" } } },
+      "then": {
+        "required": ["accepts", "operations"],
+        "properties": {
+          "compute": false, "topology": false, "network": false, "lifecycle": false,
+          "storage": false, "access": false, "requires": false
+        }
+      }
+    },
+    {
+      "if": { "properties": { "plugin_type": { "enum": ["provisioner", "verifier"] } } },
+      "then": {
+        "properties": {
+          "compute": false, "topology": false, "network": false, "lifecycle": false,
+          "storage": false, "access": false, "accepts": false, "operations": false
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "identifier": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "identifiers": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/identifier" } },
+    "flag": { "enum": [true, false, "probe"] },
+    "flags": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/identifier" },
+      "additionalProperties": { "$ref": "#/$defs/flag" }
+    },
+    "endpoint_versions": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/identifier" },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

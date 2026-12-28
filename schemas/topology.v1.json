@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kitchen-multinode:schema:topology:v1",
+  "title": "Kitchen multinode topology, version 1",
+  "description": "Suite-level declaration of the nodes of one Kitchen instance. Kitchen merges driver, platform and suite configuration before this schema is applied.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["nodes"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "controller": { "$ref": "#/$defs/node_name" },
+    "defaults": { "$ref": "#/$defs/node_settings" },
+    "nodes": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/node_name" },
+      "additionalProperties": {
+        "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/node_settings" }]
+      }
+    }
+  },
+  "$defs": {
+    "identifier": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "node_name": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$" },
+    "node_settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "$ref": "#/$defs/identifier" },
+        "cpus": { "type": "integer", "minimum": 1 },
+        "memory": { "type": "string", "pattern": "^[1-9][0-9]*(Ki|Mi|Gi|Ti)$" },
+        "platform": { "type": "string", "minLength": 1 },
+        "transport": {
+          "type": "object",
+          "required": ["name"],
+          "properties": { "name": { "$ref": "#/$defs/identifier" } }
+        },
+        "options": {
+          "description": "Backend-specific settings validated by the driver.",
+          "type": "object"
+        }
+      }
+    }
+  }
+}

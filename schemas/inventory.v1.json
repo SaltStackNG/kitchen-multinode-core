@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kitchen-multinode:schema:inventory:v1",
+  "title": "Kitchen multinode inventory, version 1",
+  "description": "Infrastructure data published by the driver and stored in Kitchen state. Secrets appear only as *_ref references, never as values.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "instance", "nodes"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "instance": { "type": "string", "minLength": 1 },
+    "nodes": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/node_name" },
+      "additionalProperties": { "$ref": "#/$defs/node" }
+    }
+  },
+  "$defs": {
+    "identifier": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "node_name": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$" },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "platform", "access"],
+      "properties": {
+        "kind": { "$ref": "#/$defs/identifier" },
+        "platform": { "type": "string", "minLength": 1 },
+        "internal_address": {
+          "type": "string",
+          "anyOf": [{ "format": "ipv4" }, { "format": "ipv6" }, { "format": "hostname" }]
+        },
+        "access": {
+          "description": "Typed endpoints for the Kitchen runner, keyed by endpoint type.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "#/$defs/identifier" },
+          "additionalProperties": { "$ref": "#/$defs/endpoint" }
+        }
+      }
+    },
+    "endpoint": {
+      "description": "Endpoint data only, no implementation. Values are scalars; secret-looking keys must be *_ref references.",
+      "type": "object",
+      "required": ["endpoint_schema"],
+      "properties": {
+        "endpoint_schema": { "type": "integer", "minimum": 1 }
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/identifier",
+        "not": { "pattern": "(^|_)(password|passphrase|secret|token|credentials|private_key|key)$" }
+      },
+      "patternProperties": {
+        "_ref$": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": {
+        "type": ["string", "integer", "boolean", "null"],
+        "not": { "type": "string", "pattern": "-----BEGIN [A-Z ]*PRIVATE KEY-----" }
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kitchen-multinode:schema:requirements:v1",
+  "title": "Kitchen multinode requirements, version 1",
+  "description": "Capabilities an instance requires. A flag set to true is required; every member of a list is required.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "compute": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kinds": { "$ref": "#/$defs/identifiers" },
+        "mixed": { "const": true }
+      }
+    },
+    "topology": { "$ref": "#/$defs/flags" },
+    "network": { "$ref": "#/$defs/flags" },
+    "lifecycle": { "$ref": "#/$defs/flags" },
+    "storage": { "$ref": "#/$defs/flags" },
+    "operations": { "$ref": "#/$defs/identifiers" }
+  },
+  "$defs": {
+    "identifier": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "identifiers": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/identifier" } },
+    "flags": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/identifier" },
+      "additionalProperties": { "const": true }
+    }
+  }
+}
