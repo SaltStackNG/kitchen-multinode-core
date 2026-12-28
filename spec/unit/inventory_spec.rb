@@ -37,11 +37,13 @@ RSpec.describe Kitchen::Multinode::Inventory do
   it "round-trips through Kitchen state as YAML" do
     state = {}
     inventory.store(state)
-    file = Kitchen::StateFile.new(Dir.mktmpdir, "pair-debian-13")
-    file.write(state)
+    Dir.mktmpdir do |dir|
+      file = Kitchen::StateFile.new(dir, "pair-debian-13")
+      file.write(state)
 
-    restored = described_class.from_state(file.read)
-    expect(restored.to_h).to eq(inventory.to_h)
+      restored = described_class.from_state(file.read)
+      expect(restored.to_h).to eq(inventory.to_h)
+    end
   end
 
   it "returns nil when state holds no inventory" do

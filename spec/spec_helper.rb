@@ -1,5 +1,11 @@
 # frozen_string_literal: true
 
+require "fileutils"
+
+# Keep every temporary file inside the repository (also for child kitchen processes).
+ENV["TMPDIR"] = File.expand_path("../tmp/rspec", __dir__)
+FileUtils.mkdir_p(ENV["TMPDIR"])
+
 require "kitchen/multinode"
 
 RSpec.configure do |config|
