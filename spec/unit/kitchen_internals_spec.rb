@@ -24,4 +24,10 @@ RSpec.describe "Test Kitchen internals used by Core" do
     expect(Kitchen::Util.symbolized_hash("multinode" => { "nodes" => { "a" => { "id" => "x" } } }))
       .to eq(multinode: { nodes: { a: { id: "x" } } })
   end
+
+  it "exposes the SSH password in Connection#inspect (Core never inspects connections)" do
+    connection = Kitchen::Transport::Ssh.new({}).connection(hostname: "h", password: "hunter2")
+    expect(connection.inspect).to include("hunter2")
+    expect(Kitchen::Util.mask_values(connection.inspect, %w{password})).not_to include("hunter2")
+  end
 end
