@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Ruby ${{ matrix.ruby }} / Kitchen ${{ matrix.kitchen }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ["3.1", "3.2", "3.3"]
+        # Other versions are added only after they are verified (spec section 6).
+        kitchen: ["4.3.0"]
+    env:
+      KITCHEN_VERSION: ${{ matrix.kitchen }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+      - name: Isolation and tests
+        run: bundle exec rake
+      - name: Build gems
+        run: bundle exec rake build
+      - name: Install built gems into a clean GEM_HOME
+        run: |
+          export GEM_HOME="$RUNNER_TEMP/gems" GEM_PATH="$RUNNER_TEMP/gems"
+          gem install --no-document test-kitchen -v "$KITCHEN_VERSION"
+          gem install --local --no-document pkg/kitchen-multinode-core-*.gem
+          gem install --local --no-document contract-testing/pkg/kitchen-multinode-contract-testing-*.gem
+          ruby -e 'require "kitchen/multinode"; abort "rspec leaked" if defined?(RSpec); require "kitchen/multinode/contract_testing"; puts "ok"'
+      - uses: actions/upload-artifact@v4
+        if: matrix.ruby == '3.2'
+        with:
+          name: gems
+          path: |
+            pkg/*.gem
+            contract-testing/pkg/*.gem
