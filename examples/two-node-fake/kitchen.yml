@@ -1,0 +1,41 @@
+# Runnable without infrastructure. Uses the fake reference plugins from
+# spec/fixtures/prototype/plugins: every node is a directory under .kitchen/mn_fake/.
+#
+#   cd examples/two-node-fake
+#   RUBYLIB=../../spec/fixtures/prototype/plugins:../../lib bundle exec kitchen test -c 2
+
+driver:
+  name: mn_fake
+  topology:
+    controller: control
+    nodes:
+      control: {}
+      node-a: {}
+      node-b: {}
+  requires:
+    topology: { multi_node: true }
+
+transport:
+  name: mn_local
+
+provisioner:
+  name: mn_fake
+
+verifier:
+  name: mn_fake
+
+platforms:
+  - name: fake
+
+suites:
+  # Standard lifecycle on three nodes.
+  - name: stand
+  # The provisioner reboots node-a and snapshots/restores node-b through the Lifecycle API.
+  # The fake driver confirms snapshot/restore through its runtime probe.
+  - name: lifecycle
+    driver:
+      snapshot_probe: available
+      requires:
+        lifecycle: { snapshot: true, restore: true }
+    provisioner:
+      exercise_lifecycle: true

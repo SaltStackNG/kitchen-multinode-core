@@ -1,0 +1,52 @@
+# Illustrative target configuration (Architecture v6, section 12.2) expressed with the
+# implemented kitchen-multinode-core API. The kubevirt driver, salt provisioner and
+# multinode_inspec verifier are separate projects and do not exist yet; their own options
+# (images, salt_*, checks) are proposals. The driver topology and requires blocks follow
+# schemas/topology.v1.json and schemas/requirements.v1.json and are checked by the specs.
+
+driver:
+  name: kubevirt
+  images:
+    debian-13: { containerDisk: "registry.example.org/debian-13-salt:3008.5" }
+  topology:
+    controller: control
+    defaults: { kind: vm, cpus: 2, memory: 2Gi }
+    nodes:
+      control: {}
+      node-a: {}
+      node-b: {}
+  requires:
+    network: { isolation: true }
+
+transport:
+  name: ssh
+
+platforms:
+  - name: debian-13
+
+provisioner:
+  name: salt
+  salt_version: "3008.5"
+  salt_install: never
+  file_roots:
+    base: [salt]
+  pillar_roots:
+    base: [pillar]
+  orchestrate:
+    - example.deploy
+
+verifier:
+  name: multinode_inspec
+  checks:
+    - nodes: [control]
+      profiles: [test/integration/controller]
+    - nodes: [node-a, node-b]
+      profiles: [test/integration/targets]
+
+suites:
+  - name: distributed-minion
+    provisioner:
+      transport: minion
+  - name: distributed-ssh
+    provisioner:
+      transport: ssh
