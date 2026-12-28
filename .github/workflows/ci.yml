@@ -4,40 +4,73 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
-    name: Ruby ${{ matrix.ruby }} / Kitchen ${{ matrix.kitchen }}
+    name: Ruby ${{ matrix.ruby }} / Test Kitchen ${{ matrix.kitchen }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         ruby: ["3.1", "3.2", "3.3"]
-        # Other versions are added only after they are verified (spec section 6).
+        # Other Test Kitchen versions are added only after they are verified (spec section 6).
         kitchen: ["4.3.0"]
     env:
       KITCHEN_VERSION: ${{ matrix.kitchen }}
     steps:
       - uses: actions/checkout@v4
+
+      # Installs gems into vendor/bundle; the independent-project SDK spec reuses them offline.
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
-      - name: Isolation and tests
-        run: bundle exec rake
+
+      - name: Core isolation (loads without SDK and RSpec)
+        run: bundle exec rake isolation
+
+      - name: Unit specs
+        run: bundle exec rake spec:unit
+
+      - name: Integration specs (real kitchen CLI, examples)
+        run: bundle exec rake spec:integration
+
+      - name: Contract SDK specs (including an independent project)
+        run: bundle exec rake spec:contract
+
       - name: Build gems
         run: bundle exec rake build
+
       - name: Install built gems into a clean GEM_HOME
         run: |
           export GEM_HOME="$RUNNER_TEMP/gems" GEM_PATH="$RUNNER_TEMP/gems"
           gem install --no-document test-kitchen -v "$KITCHEN_VERSION"
-          gem install --local --no-document pkg/kitchen-multinode-core-*.gem
-          gem install --local --no-document contract-testing/pkg/kitchen-multinode-contract-testing-*.gem
-          ruby -e 'require "kitchen/multinode"; abort "rspec leaked" if defined?(RSpec); require "kitchen/multinode/contract_testing"; puts "ok"'
+          # Runtime dependencies (json_schemer) are resolved from rubygems.org.
+          gem install --no-document pkg/kitchen-multinode-core-*.gem
+          gem install --no-document contract-testing/pkg/kitchen-multinode-contract-testing-*.gem
+          cd "$RUNNER_TEMP"
+          ruby -e '
+            require "kitchen/multinode"
+            abort "Core loaded RSpec" if defined?(RSpec)
+            abort "Kitchen #{Kitchen::VERSION} installed, expected #{ENV["KITCHEN_VERSION"]}" unless Kitchen::VERSION == ENV["KITCHEN_VERSION"]
+            require "kitchen/multinode/contract_testing/rspec"
+            puts "Core #{Kitchen::Multinode::VERSION} and SDK #{Kitchen::Multinode::ContractTesting::VERSION} on Kitchen #{Kitchen::VERSION}"
+          '
+
       - uses: actions/upload-artifact@v4
         if: matrix.ruby == '3.2'
         with:
-          name: gems
+          name: gems-kitchen-${{ matrix.kitchen }}
           path: |
             pkg/*.gem
             contract-testing/pkg/*.gem
+          retention-days: 14
