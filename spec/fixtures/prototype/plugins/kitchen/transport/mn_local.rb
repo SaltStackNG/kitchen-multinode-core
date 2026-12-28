@@ -1,0 +1,59 @@
+# frozen_string_literal: true
+
+require "fileutils"
+require "open3"
+require "kitchen"
+
+module Kitchen
+  module Transport
+    # Fake transport: a node is a local directory (state[:mn_root]). Every connection
+    # open and close is appended to <kitchen_root>/.kitchen/mn_local.log for assertions.
+    class MnLocal < Kitchen::Transport::Base
+      kitchen_transport_api_version 1
+
+      def connection(state, &block)
+        root = state.fetch(:mn_root) { raise ClientError, "mn_local requires state[:mn_root]" }
+        log = File.join(config[:kitchen_root], ".kitchen", "mn_local.log")
+        Connection.new(root:, log:, logger:, &block)
+      end
+
+      class Connection < Kitchen::Transport::Base::Connection
+        def initialize(options = {})
+          super
+          record("open")
+        end
+
+        def execute(command)
+          output, status = Open3.capture2e("sh", "-c", command, chdir: options[:root])
+          return output if status.success?
+
+          raise TransportFailed.new("command failed on #{options[:root]}: #{output}", status.exitstatus)
+        end
+
+        def upload(locals, remote)
+          target = File.join(options[:root], remote)
+          FileUtils.mkdir_p(target)
+          Array(locals).each { |local| FileUtils.cp_r(local, target) }
+        end
+
+        def download(remotes, local)
+          FileUtils.mkdir_p(local)
+          Array(remotes).each { |remote| FileUtils.cp_r(File.join(options[:root], remote), local) }
+        end
+
+        def close
+          return if @closed
+
+          @closed = true
+          record("close")
+        end
+
+        private
+
+        def record(event)
+          File.open(options[:log], "a") { |f| f.puts("#{event} #{object_id} #{options[:root]}") }
+        end
+      end
+    end
+  end
+end
