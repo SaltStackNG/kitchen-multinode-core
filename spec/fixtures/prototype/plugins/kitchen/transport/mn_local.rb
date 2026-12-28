@@ -3,13 +3,18 @@
 require "fileutils"
 require "open3"
 require "kitchen"
+require "kitchen/multinode"
 
 module Kitchen
   module Transport
     # Fake transport: a node is a local directory (state[:mn_root]). Every connection
     # open and close is appended to <kitchen_root>/.kitchen/mn_local.log for assertions.
     class MnLocal < Kitchen::Transport::Base
+      include Kitchen::Multinode::Mixins::Transport
+
       kitchen_transport_api_version 1
+      multinode_api_version 1
+      multinode_capabilities_path File.expand_path("mn_local_capabilities.yml", __dir__)
 
       def connection(state, &block)
         root = state.fetch(:mn_root) { raise ClientError, "mn_local requires state[:mn_root]" }

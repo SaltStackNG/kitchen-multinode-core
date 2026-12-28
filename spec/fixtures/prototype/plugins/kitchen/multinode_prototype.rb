@@ -4,53 +4,22 @@ require "kitchen"
 require "kitchen/multinode"
 
 module Kitchen
-  # Stage 2 prototype glue. It answers one question: can multi-node instances run on
-  # unmodified Test Kitchen 4.3.0? It is test-only code; the real Core API is built in
-  # stages 3-4 from the findings recorded in docs/reports/stage-2.md.
+  # Prototype connection glue (stage 2). Contract, topology, capabilities and inventory
+  # now come from Core (stage 3); per-node connections move into Core in stage 4.
+  # Test-only code.
   module MultinodePrototype
     STATE_KEY = :multinode
     LEGACY_NODE = "default"
 
     # Maps a typed endpoint from inventory to the state keys a standard transport reads.
     ENDPOINT_ADAPTERS = {
-      local_dir: ->(endpoint) { { mn_root: endpoint.fetch(:path) } },
+      "local_dir" => ->(endpoint) { { mn_root: endpoint.fetch("path") } },
     }.freeze
 
     module_function
 
     def native?(plugin)
-      plugin.respond_to?(:multinode_api_version)
-    end
-
-    # Runs before any resource exists.
-    def preflight!(driver, topology)
-      version = driver.multinode_api_version
-      unless Multinode::API.supported?(version)
-        raise Multinode::IncompatibleAPIError,
-          "#{driver.name} implements multinode API #{version.inspect}; " \
-          "Core supports #{Multinode::API::SUPPORTED_VERSIONS.inspect}"
-      end
-      normalize_topology(topology)
-    end
-
-    def normalize_topology(topology)
-      nodes = (topology || {})[:nodes]
-      unless nodes.is_a?(Hash) && !nodes.empty?
-        raise Multinode::TopologyError, "topology.nodes must be a non-empty mapping"
-      end
-
-      nodes.each_with_object({}) do |(name, spec), result|
-        name = name.to_s
-        unless name.match?(/\A[a-z0-9]([a-z0-9-]*[a-z0-9])?\z/)
-          raise Multinode::TopologyError, "invalid node name #{name.inspect}"
-        end
-
-        result[name] = spec || {}
-      end
-    end
-
-    def nodes(state)
-      (state.dig(STATE_KEY, :nodes) || {}).transform_keys(&:to_s)
+      Multinode::API.native?(plugin)
     end
 
     # Yields { node_name => connection } and always closes connections and per-node
@@ -59,10 +28,10 @@ module Kitchen
       transports = {}
       connections = {}
       if native?(instance.driver)
-        nodes(state).each do |node, data|
+        Multinode::Inventory.from_state(state).nodes.each do |name, node|
           transport = node_transport(instance)
-          transports[node] = transport
-          connections[node] = transport.connection(state.merge(endpoint_state(data)))
+          transports[name] = transport
+          connections[name] = transport.connection(state.merge(endpoint_state(node)))
         end
       else
         connections[LEGACY_NODE] = instance.transport.connection(state)
@@ -84,10 +53,9 @@ module Kitchen
       template.class.new(config).finalize_config!(instance)
     end
 
-    def endpoint_state(data)
-      access = data.fetch(:access)
-      type, endpoint = access.first
-      adapter = ENDPOINT_ADAPTERS.fetch(type.to_sym) do
+    def endpoint_state(node)
+      type, endpoint = node.access.first
+      adapter = ENDPOINT_ADAPTERS.fetch(type) do
         raise Multinode::EndpointError, "no adapter for endpoint type #{type}"
       end
       adapter.call(endpoint)

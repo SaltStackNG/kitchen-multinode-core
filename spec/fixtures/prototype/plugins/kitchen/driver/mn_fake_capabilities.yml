@@ -1,0 +1,16 @@
+schema_version: 1
+plugin_type: driver
+compute:
+  kinds: [fake]
+  default_kind: fake
+  mixed: false
+topology:
+  single_node: true
+  multi_node: true
+  mixed_platforms: false
+lifecycle:
+  reboot: false
+  snapshot: probe
+access:
+  fake:
+    local_dir: [1]

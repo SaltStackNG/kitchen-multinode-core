@@ -30,9 +30,12 @@ RSpec.describe "Multi-node prototype on Test Kitchen", :integration do
     it "runs the standard lifecycle and stores the inventory in Kitchen state" do
       expect_success project.kitchen("create", instance)
 
-      nodes = project.state(instance).dig("multinode", "nodes")
-      expect(nodes.keys).to contain_exactly("node-a", "node-b")
-      expect(nodes.values.map { |n| n["resource_id"] }).to all(start_with(project.stand_dir(instance)))
+      state = project.state(instance)
+      inventory = Kitchen::Multinode::Inventory.from_h(state["multinode"])
+      expect(inventory.instance).to eq(instance)
+      expect(inventory.node_names).to contain_exactly("node-a", "node-b")
+      expect(inventory.node("node-a")).to have_attributes(kind: "fake", platform: "fake")
+      expect(state["mn_fake_resources"]).to all(start_with(project.stand_dir(instance)))
 
       expect_success project.kitchen("converge", instance)
       expect_success project.kitchen("verify", instance)
@@ -68,6 +71,7 @@ RSpec.describe "Multi-node prototype on Test Kitchen", :integration do
 
       state = project.state(instance)
       expect(state.dig("multinode", "nodes").keys).to eq(["node-a"])
+      expect(state["mn_fake_resources"].size).to eq(1)
       expect(state["last_error"]).to eq("Kitchen::ActionFailed")
       expect(Dir.exist?(project.stand_dir(instance, "node-a"))).to be(true)
 
@@ -113,13 +117,44 @@ RSpec.describe "Multi-node prototype on Test Kitchen", :integration do
     context "with an empty topology" do
       let(:config) { native_config(topology: { nodes: {} }) }
 
-      include_examples "rejected before create", "topology.nodes must be a non-empty mapping"
+      include_examples "rejected before create", "topology is invalid"
     end
 
     context "with an invalid node name" do
       let(:config) { native_config(topology: { nodes: { "Node_A" => {} } }) }
 
-      include_examples "rejected before create", 'invalid node name "Node_A"'
+      include_examples "rejected before create", 'property name "Node_A"'
+    end
+
+    context "with a statically unavailable required capability" do
+      let(:config) { native_config(driver: { requires: { lifecycle: { reboot: true } } }) }
+
+      include_examples "rejected before create",
+        "lifecycle.reboot required by driver.requires: unavailable (static capabilities)"
+    end
+
+    context "with a required capability the runtime probe cannot confirm" do
+      let(:config) { native_config(driver: { requires: { lifecycle: { snapshot: true } } }) }
+
+      include_examples "rejected before create",
+        "lifecycle.snapshot required by driver.requires: unknown (runtime probe)"
+    end
+
+    context "with a node transport that publishes no capabilities" do
+      let(:config) { native_config(topology: { nodes: { "node-a" => {}, "node-b" => { transport: { name: "exec" } } } }) }
+
+      include_examples "rejected before create", "node node-b: transport exec publishes no capabilities"
+    end
+  end
+
+  context "with a required capability confirmed by the runtime probe" do
+    let(:config) do
+      native_config(driver: { requires: { lifecycle: { snapshot: true } }, snapshot_probe: "available" })
+    end
+
+    it "creates the stand" do
+      expect_success project.kitchen("create", instance)
+      expect_success project.kitchen("destroy", instance)
     end
   end
 

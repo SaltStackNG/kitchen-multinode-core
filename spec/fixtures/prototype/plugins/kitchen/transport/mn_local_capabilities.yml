@@ -1,0 +1,5 @@
+schema_version: 1
+plugin_type: transport
+accepts:
+  local_dir: [1]
+operations: [execute, upload, download]
