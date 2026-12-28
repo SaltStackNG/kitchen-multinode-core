@@ -3,6 +3,7 @@
 require "kitchen/multinode"
 require_relative "contract_testing/version"
 require_relative "contract_testing/checks"
+require_relative "contract_testing/kitchen_project"
 
 module Kitchen
   module Multinode
