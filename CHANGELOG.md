@@ -21,3 +21,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Endpoint adapters for `ssh` v1 and `local` v1, secret references (`env:`, `file:`), `local` v1 endpoint schema.
 - Legacy mode: single `default` node, verified capabilities of the standard `ssh` and `exec` transports, rejection of incompatible combinations at configuration load.
 - `LifecycleAPI`: reboot, stop, start, snapshot and restore delegated to the driver when confirmed, with inventory and connection refresh.
+- Contract testing SDK: static contract checks per plugin type, RSpec shared examples (`a kitchen-multinode plugin`, `a kitchen-multinode driver lifecycle`) and an in-process `KitchenProject` helper.

@@ -218,6 +218,10 @@ lifecycle.restore("node-b", name: "base")
 - A declared but unimplemented operation is a `ContractViolation`.
 - The Kitchen lifecycle (`create`, `converge`, `verify`, `destroy`) is unchanged; these operations run inside a Kitchen action and Kitchen persists the state afterwards.
 
+## Contract testing
+
+The `kitchen-multinode-contract-testing` gem checks a plugin against this contract: static rules for every plugin type and live lifecycle examples for drivers. See [contract-testing/README.md](../contract-testing/README.md).
+
 ## Errors
 
 | Class | Kitchen base | When |
