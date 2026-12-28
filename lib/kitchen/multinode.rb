@@ -6,6 +6,7 @@ require_relative "multinode/version"
 require_relative "multinode/errors"
 require_relative "multinode/api"
 require_relative "multinode/schema"
+require_relative "multinode/topology"
 
 module Kitchen
   # Optional multi-node extension for Test Kitchen.
