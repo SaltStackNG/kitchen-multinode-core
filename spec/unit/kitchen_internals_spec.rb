@@ -43,4 +43,11 @@ RSpec.describe "Test Kitchen internals used by Core" do
     source = File.read(Kitchen::Command::Exec.instance_method(:call).source_location.first)
     expect(source).to include("instance.remote_exec(options[:command])")
   end
+
+  it "serializes no_parallel_for actions by the class of instance.verifier" do
+    # verifier multinode therefore applies its delegate's declaration itself.
+    expect(Kitchen::Verifier::Base).to respond_to(:serial_actions)
+    source = File.read(Kitchen::Instance.instance_method(:verify_action).source_location.first)
+    expect(source).to include("verify: instance.verifier", "plugin_class.serial_actions")
+  end
 end

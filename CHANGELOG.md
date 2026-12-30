@@ -24,3 +24,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Contract testing SDK: static contract checks per plugin type, RSpec shared examples (`a kitchen-multinode plugin`, `a kitchen-multinode driver lifecycle`) and an in-process `KitchenProject` helper.
 - Examples (`examples/two-node-fake`, `examples/kubevirt-salt`) and a plugin author guide.
 - `kitchen exec` and `kitchen login` on Native instances: routed to the nodes through `Context` (`KITCHEN_NODE` selects nodes; `exec` runs on every node and reports all failures, `login` opens the controller by default).
+- `multinode` verifier: runs a standard verifier (for example kitchen-inspec) once per node with the node's endpoint in a copy of the state, per-node settings and `%{node}`, aggregated failures; never passes passwords. kitchen-inspec limitations documented in the plugin contract.

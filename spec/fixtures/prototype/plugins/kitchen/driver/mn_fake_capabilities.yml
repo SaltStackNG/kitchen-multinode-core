@@ -1,7 +1,7 @@
 schema_version: 1
 plugin_type: driver
 compute:
-  kinds: [fake]
+  kinds: [fake, fake_local]
   default_kind: fake
   mixed: false
 topology:
@@ -17,3 +17,5 @@ lifecycle:
 access:
   fake:
     local_dir: [1]
+  fake_local:
+    local: [1]

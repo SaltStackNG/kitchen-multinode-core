@@ -40,8 +40,8 @@ module Kitchen
           raise ActionFailed, "simulated failure creating #{node.name}" if node.name == config[:fail_on_node]
 
           dir = make_dir(File.join(stand_root, node.name), state)
-          nodes[node.name] = { "kind" => node.kind || multinode_capabilities.default_kind, "platform" => node.platform,
-                               "access" => { "local_dir" => { "endpoint_schema" => 1, "path" => dir } } }
+          kind = node.kind || multinode_capabilities.default_kind
+          nodes[node.name] = { "kind" => kind, "platform" => node.platform, "access" => access(kind, dir) }
           publish(state, nodes)
         end
       end
@@ -74,6 +74,14 @@ module Kitchen
       end
 
       private
+
+      # Kind fake_local publishes a Core local v1 endpoint (standard exec transport); kind
+      # fake a custom local_dir endpoint (mn_local transport).
+      def access(kind, dir)
+        return { "local" => { "endpoint_schema" => 1 } } if kind == "fake_local"
+
+        { "local_dir" => { "endpoint_schema" => 1, "path" => dir } }
+      end
 
       def make_dir(dir, state)
         FileUtils.mkdir_p(dir)

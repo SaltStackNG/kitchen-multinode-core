@@ -210,6 +210,43 @@ KITCHEN_NODE=node-b kitchen login stand-fake
 - `login` opens exactly one node: `KITCHEN_NODE`, else the topology `controller`, else the only node; otherwise a `ConfigurationError` asks for `KITCHEN_NODE`. The node's connection must implement `login_command` (the standard `ssh` transport does; the SSH password is never put on the command line).
 - Depends on `Kitchen::Instance#remote_exec`, `#login` and the private `#guest_state`, pinned by `spec/unit/kitchen_internals_spec.rb`.
 
+## Verifiers that are not Native
+
+Standard Kitchen verifiers read connection data of a single machine from the instance transport and the Kitchen state. A Native driver publishes its nodes only in the inventory (`state[:multinode]`), so a verifier that does not implement the contract cannot reach the nodes of a Native instance on its own. Core ships the `multinode` verifier, which runs a standard verifier once per node:
+
+```yaml
+verifier:
+  name: multinode
+  delegate:                        # any standard verifier and its settings
+    name: inspec
+    reporter: ["cli", "junit2:reports/%{node}.xml"]
+  nodes: [node-a, node-b]          # default: every node
+  node_config:                     # per-node settings, deep-merged over delegate
+    node-a: { inspec_tests: [test/integration/node-a] }
+```
+
+- For every node the delegate gets a **copy** of the state extended with the node's endpoint (mapped by the Core endpoint adapters: `ssh` v1, `local` v1) and `multinode_node: <name>` (the shell verifier exports it as `KITCHEN_MULTINODE_NODE`). The persisted state is unchanged.
+- `%{node}` in any delegate string setting is replaced with the node name.
+- Every selected node is verified; failures are collected into one `ActionFailed` naming each node.
+- **Passwords are never handed to the delegate**: Kitchen's shell verifier logs and exports the state, kitchen-inspec logs its options at debug level. `password_ref` is dropped when the endpoint also has `key_ref`; a node with only `password_ref` is an `EndpointError`.
+- A delegate whose class declares `no_parallel_for :verify` is serialized across instances as Kitchen would serialize it directly.
+- Rejected while Kitchen loads `kitchen.yml` (`ConfigurationError`, every command fails until fixed): missing delegate, a Native or `multinode` delegate, unknown nodes, nodes with a per-node transport override, an instance transport that accepts no endpoint type with a Core adapter, and `host`/`port` in kitchen-inspec settings.
+- With a Legacy driver the delegate runs once on the `default` node with the unchanged state.
+
+### kitchen-inspec
+
+Verified against kitchen-inspec 3.1.0 and inspec-core 7.3.4 on Test Kitchen 4.3.0.
+
+`Kitchen::Verifier::Inspec#call` does not open a Kitchen connection. It builds InSpec (Train) options from `instance.transport.diagnose.merge(state)` and selects a backend by the class name of the instance transport (`runner_options_for_<name>`). Consequences for multi-node instances, and what the `multinode` verifier does about them:
+
+- **Endpoint types.** Only nodes reachable through the standard `ssh` (`ssh` v1 endpoint) or `exec` (`local` v1 endpoint) transports can be verified; kitchen-inspec also knows `winrm`, `dokken` and `dockercli`, which Core does not map. Nodes with a custom endpoint type (a Native transport such as `mn_local`) cannot be verified with kitchen-inspec at all: any other transport name is a `Kitchen::UserError` ("does not support the X Transport"). Drivers whose nodes should be verified with InSpec must publish an `ssh` v1 endpoint.
+- **Per-node transport overrides** in the topology are ignored: kitchen-inspec always uses `instance.transport`. The `multinode` verifier rejects such nodes.
+- **`host` and `port`** in the verifier configuration take precedence over the state, so setting them sends every node's checks to the same machine. The `multinode` verifier rejects them.
+- **Reports.** `output` and `reporter` paths support only `%{platform}` and `%{suite}`; an unknown key such as `%{node}` raises `KeyError`. Reports of different nodes overwrite each other unless the paths differ per node; use the `multinode` verifier's `%{node}` (replaced before kitchen-inspec formats the path) or `node_config`.
+- **Inputs are cached across runs in one process.** `Inspec::InputRegistry` is a singleton with `cache_inputs` enabled by default; on equal priority the last value set wins. An input set for one node and not for the next keeps the previous node's value. kitchen-inspec cannot disable the cache (`cache_inputs: false` is ignored). The same applies between suites in one `kitchen` run. Not solved by the `multinode` verifier: set every input for every node, or give inputs node-specific names.
+- InSpec runs are not thread-safe; kitchen-inspec declares `no_parallel_for :verify`. The `multinode` verifier verifies nodes one after another and honours the declaration across instances.
+- kitchen-inspec logs its runner options, including a password, at debug level; the `multinode` verifier never passes passwords (see above).
+
 ## Lifecycle API
 
 ```ruby
