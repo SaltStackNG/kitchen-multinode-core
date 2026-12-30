@@ -30,4 +30,17 @@ RSpec.describe "Test Kitchen internals used by Core" do
     expect(connection.inspect).to include("hunter2")
     expect(Kitchen::Util.mask_values(connection.inspect, %w{password})).not_to include("hunter2")
   end
+
+  it "runs kitchen exec and kitchen login through Instance#remote_exec and #login with guest_state" do
+    # Kitchen::Multinode::InstanceCommands prepends both methods and reads state via guest_state.
+    expect(Kitchen::Instance.instance_method(:remote_exec).arity).to eq(1)
+    expect(Kitchen::Instance.instance_method(:login).arity).to eq(0)
+    expect(Kitchen::Instance.private_instance_methods).to include(:guest_state)
+    expect(Kitchen::Instance.instance_method(:guest_state).arity).to eq(1)
+    expect(Kitchen::Instance.ancestors.first).to eq(Kitchen::Multinode::InstanceCommands)
+
+    require "kitchen/command/exec"
+    source = File.read(Kitchen::Command::Exec.instance_method(:call).source_location.first)
+    expect(source).to include("instance.remote_exec(options[:command])")
+  end
 end

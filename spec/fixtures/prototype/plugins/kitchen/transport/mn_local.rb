@@ -52,6 +52,11 @@ module Kitchen
           Array(locals).each { |local| FileUtils.cp_r(local, target) }
         end
 
+        # Prints the node directory, so specs can see which node `kitchen login` opened.
+        def login_command
+          LoginCommand.new("pwd", [], chdir: options[:root])
+        end
+
         def download(remotes, local)
           FileUtils.mkdir_p(local)
           Array(remotes).each { |remote| FileUtils.cp_r(File.join(options[:root], remote), local) }

@@ -22,12 +22,12 @@ class KitchenProject
     File.write(File.join(@root, "kitchen.yml"), YAML.dump(deep_stringify(config)))
   end
 
-  def kitchen(*args)
-    env = {
+  def kitchen(*args, env: {})
+    env = { "KITCHEN_NODE" => nil }.merge(env).merge(
       "RUBYLIB" => [PLUGINS, File.join(REPO_ROOT, "lib"), ENV["RUBYLIB"]].compact.join(File::PATH_SEPARATOR),
       # Never read the developer's ~/.kitchen/config.yml.
       "KITCHEN_GLOBAL_YAML" => File.join(@root, "no-global-config.yml"),
-    }
+    )
     output, status = Open3.capture2e(env, RbConfig.ruby, Gem.bin_path("test-kitchen", "kitchen"), *args, chdir: @root)
     Result.new(output, status)
   end

@@ -194,6 +194,22 @@ Security note: `Kitchen::Transport::Ssh::Connection#inspect` (Test Kitchen 4.3.0
   This check runs while Kitchen loads kitchen.yml, so every kitchen command fails until it is fixed.
   ```
 
+## `kitchen exec` and `kitchen login`
+
+Test Kitchen runs both commands through `instance.transport.connection(state)`, which needs single-machine state keys a Native driver does not write. Core prepends `Kitchen::Multinode::InstanceCommands` to `Kitchen::Instance`: when the driver is Native, both commands go through `Context` and `Connections` (per-node transport, endpoint selection, secrets in memory only). Instances with a Legacy driver keep Kitchen's behaviour.
+
+```bash
+kitchen exec stand-fake -c hostname                     # every node, one after another
+KITCHEN_NODE=node-a,node-b kitchen exec stand-fake -c hostname
+kitchen login stand-fake                                # the topology controller (or the only node)
+KITCHEN_NODE=node-b kitchen login stand-fake
+```
+
+- Nodes are selected with the `KITCHEN_NODE` environment variable (comma-separated); Kitchen's `exec` and `login` commands accept no extra options. An unknown node is a `ConfigurationError` before anything runs.
+- `exec` runs the command on every selected node, closes every connection and then raises one `Kitchen::Transport::TransportFailed` listing every failed node (exit code of the first failure).
+- `login` opens exactly one node: `KITCHEN_NODE`, else the topology `controller`, else the only node; otherwise a `ConfigurationError` asks for `KITCHEN_NODE`. The node's connection must implement `login_command` (the standard `ssh` transport does; the SSH password is never put on the command line).
+- Depends on `Kitchen::Instance#remote_exec`, `#login` and the private `#guest_state`, pinned by `spec/unit/kitchen_internals_spec.rb`.
+
 ## Lifecycle API
 
 ```ruby
